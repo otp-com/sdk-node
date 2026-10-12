@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * otp OTP API
- * Public API for sending and verifying one-time passwords. Authenticate every request with your API key as a Bearer token. The delivery channel is chosen by your account routing; you only pass the recipient. The code itself is never returned by the API.  Errors are always `{\"error\": {\"type\", \"message\", \"details\"?}}`.  When routing picks WhatsApp the code is not sent yet: the send response carries an `action_url` (a wa.me link) the user opens to receive the code over WhatsApp, and the OTP stays pending until they enter it. Verification is identical on every channel.  If your app uses one of the mobile SDKs, the device verifies against the client API and receives a `verification_token` instead of a result. Exchange that token here, with your server key (`POST /verifications/exchange`), to learn which recipient was verified. What an app tells your backend about its own verification is unverifiable, so the token is the whole security model.
+ * Public API for sending and verifying one-time passwords. Authenticate every request with your API key as a Bearer token. The delivery channel is chosen by your account routing; you only pass the recipient. The code itself is never returned by the API.  Errors are always `{\"error\": {\"type\", \"message\", \"details\"?}}`.  Every send, resend and status response carries `completion`. `code` means the user enters a code and you call verify. Every non-WhatsApp channel and WhatsApp under the template mode deliver it directly; WhatsApp under code-back instead returns an `action_url` (a wa.me link) the user opens to send us a prefilled message, and we reply with the code. `inbound` means that prefilled message itself approves the OTP: there is no code, and you learn the outcome by polling `GET /otp/:id` or from the `otp.approved` webhook. Which WhatsApp mode applies is configured per account.  If your app uses one of the mobile SDKs, the device verifies against the client API and receives a `verification_token` instead of a result. Exchange that token here, with your server key (`POST /verifications/exchange`), to learn which recipient was verified. What an app tells your backend about its own verification is unverifiable, so the token is the whole security model.
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -20,6 +20,13 @@ import {
     StatusToJSON,
     StatusToJSONTyped,
 } from './Status';
+import type { Completion } from './Completion';
+import {
+    CompletionFromJSON,
+    CompletionFromJSONTyped,
+    CompletionToJSON,
+    CompletionToJSONTyped,
+} from './Completion';
 import type { Channel } from './Channel';
 import {
     ChannelFromJSON,
@@ -51,9 +58,13 @@ export interface OtpResponse {
      */
     maskedRecipient: string;
     /**
-     * WhatsApp link the user opens to receive the code: they send us the prefilled message and we reply with the code over WhatsApp, then they enter it and you call POST /otp/verify. Present only when dispatched on the whatsapp channel; null otherwise.
+     * WhatsApp link the user opens: they send us the prefilled message and we reply with the code over WhatsApp (completion "code") or approve the OTP on that message (completion "inbound"). Present only when dispatched on the whatsapp channel; null otherwise. Null under the template mode, where the code is pushed directly and the flow is the same as SMS.
      */
     actionUrl?: string | null;
+    /**
+     * How this OTP completes. "code": the user enters the code and you call POST /otp/verify. "inbound": the user opens action_url and sends the prefilled WhatsApp message; that message approves the OTP, no code is sent. Poll GET /otp/:id or take the otp.approved webhook.
+     */
+    completion: Completion;
 }
 
 
@@ -66,6 +77,7 @@ export function instanceOfOtpResponse(value: object): value is OtpResponse {
     if (!('status' in value) || value['status'] === undefined) return false;
     if (!('channel' in value) || value['channel'] === undefined) return false;
     if ((!('maskedRecipient' in (value as Record<string, any>)) && !('masked_recipient' in (value as Record<string, any>))) || ((value as Record<string, any>)['maskedRecipient'] === undefined && (value as Record<string, any>)['masked_recipient'] === undefined)) return false;
+    if (!('completion' in value) || value['completion'] === undefined) return false;
     return true;
 }
 
@@ -84,6 +96,7 @@ export function OtpResponseFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'channel': ChannelFromJSON(json['channel']),
         'maskedRecipient': json['masked_recipient'],
         'actionUrl': json['action_url'] === undefined ? undefined : json['action_url'] === null ? null : json['action_url'],
+        'completion': CompletionFromJSON(json['completion']),
     };
 }
 
@@ -103,6 +116,7 @@ export function OtpResponseToJSONTyped(value?: OtpResponse | null, ignoreDiscrim
         'channel': ChannelToJSON(value['channel']),
         'masked_recipient': value['maskedRecipient'],
         'action_url': value['actionUrl'],
+        'completion': CompletionToJSON(value['completion']),
     };
 }
 

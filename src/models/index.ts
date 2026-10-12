@@ -1,6 +1,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export * from './Channel';
+export * from './Completion';
 export * from './ErrorBody';
 export * from './ErrorResponse';
 export * from './OtpResponse';

@@ -11,6 +11,7 @@ Name | Type
 `channel` | [Channel](Channel.md)
 `maskedRecipient` | string
 `actionUrl` | string
+`completion` | [Completion](Completion.md)
 
 ## Example
 
@@ -24,6 +25,7 @@ const example = {
   "channel": null,
   "maskedRecipient": +14****71,
   "actionUrl": https://wa.me/13845555555?text=Verify%20me%3A%20aB3xZ-9kQ2m-7pLw4-2mN8k,
+  "completion": null,
 } satisfies OtpResponse
 
 console.log(example)

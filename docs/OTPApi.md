@@ -17,6 +17,8 @@ All URIs are relative to *https://api.otp.com*
 
 Fetch the current status of an OTP.
 
+status is one of pending, approved, failed, expired. Under completion \&quot;inbound\&quot; this is how you learn the approval without the webhook: poll it every 3 to 5 seconds until status leaves pending.
+
 ### Example
 
 ```ts
@@ -90,6 +92,8 @@ example().catch(console.error);
 
 Resend a pending OTP, escalating the channel if configured.
 
+Moves the OTP to the next channel of your routing order, to the channel you name, or repeats the last one once the order is exhausted, and dispatches again; the response has the same shape as send. completion follows the channel: leaving WhatsApp for a code channel sets it back to \&quot;code\&quot;; landing on WhatsApp in a link mode returns an action_url, and an OTP already in a link mode gets the same link back.
+
 ### Example
 
 ```ts
@@ -154,7 +158,7 @@ example().catch(console.error);
 | **409** | The OTP cannot be resent (resolved, expired, or out of attempts), or the requested channel is not enabled. |  -  |
 | **422** | Request body failed validation. |  -  |
 | **429** | Resend cooldown has not elapsed; see the Retry-After header. |  -  |
-| **503** | Either routing picked WhatsApp and our inbound number is not configured, or the platform is closed for maintenance (see the Retry-After header). |  -  |
+| **503** | Either routing picked WhatsApp and no active WhatsApp sender is configured (link modes), or the active sender has no approved template (template mode), or the platform is closed for maintenance (see the Retry-After header). |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
@@ -165,7 +169,7 @@ example().catch(console.error);
 
 Start an OTP: routes a channel and dispatches the code.
 
-Routing picks the channel from the app config. When it selects WhatsApp the code is not sent yet: the response returns action_url (a wa.me link) the user opens to receive the code over WhatsApp, and the OTP stays pending until they enter it. On all other channels the code is delivered directly and action_url is null. Either way the user enters the code and you call POST /otp/verify.
+Routing picks the channel from the app config. The response tells you how this OTP completes. completion \&quot;code\&quot;: the code was delivered (SMS, email, Telegram, or WhatsApp under the template mode), the user enters it and you call POST /otp/verify. On WhatsApp in a link mode the code is not sent yet: action_url is a wa.me link the user opens to send us a prefilled message; under completion \&quot;code\&quot; we reply to that message with the code, under completion \&quot;inbound\&quot; the message itself approves the OTP, there is no code, and you learn the outcome by polling GET /otp/:id or from the otp.approved webhook. Which WhatsApp mode applies is configured per account. Sandbox OTPs always complete with \&quot;code\&quot;: on WhatsApp they still return a sample action_url so you can see the shape, but nothing inbound happens; verify with the sandbox code. Outside sandbox, action_url is null whenever no link is involved.
 
 ### Example
 
@@ -232,7 +236,7 @@ example().catch(console.error);
 | **401** | Missing or invalid API key (also returned for a disabled app or a suspended company). |  -  |
 | **409** | No channel can reach this recipient, or the idempotency key was reused with a different body. |  -  |
 | **422** | Request body failed validation. |  -  |
-| **503** | Either routing picked WhatsApp and our inbound number is not configured, or the platform is closed for maintenance (see the Retry-After header). |  -  |
+| **503** | Either routing picked WhatsApp and no active WhatsApp sender is configured (link modes), or the active sender has no approved template (template mode), or the platform is closed for maintenance (see the Retry-After header). |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
@@ -242,6 +246,8 @@ example().catch(console.error);
 > VerifyResponse verifyOtp(verifyRequest)
 
 Verify a code against a pending OTP.
+
+matched is true only on the correct code. An OTP with completion \&quot;inbound\&quot; has no code: while it is pending a verify call never matches and spends an attempt (enough wrong calls fail it); once the inbound message has approved it, any verify call simply reports the approved OTP. Wait for the approval instead.
 
 ### Example
 

@@ -39,6 +39,7 @@ sent.otpId            // keep this: you verify against it
 sent.channel          // 'sms' | 'whatsapp' | 'email' | 'telegram'
 sent.maskedRecipient  // '+14****71', safe to show the user
 sent.actionUrl        // WhatsApp only, see below
+sent.completion       // 'code' | 'inbound', see below
 
 // 2. Verify whatever the user typed in.
 const result = await otp.verifyOtp({
@@ -65,24 +66,39 @@ await otp.sendOtp({
 })
 ```
 
-## WhatsApp: the code comes back to the user
+## WhatsApp: how the OTP completes
 
-Verification is identical on every channel, but WhatsApp delivery has one extra step. When routing
-picks WhatsApp, the code has **not** been sent yet and the response carries an `actionUrl`:
+Every send, resend and status response carries `completion`, which tells you how this OTP finishes.
+SMS, email and Telegram always complete with `code`. Which WhatsApp mode applies is configured per
+account:
+
+| `completion` | `actionUrl` | What happens |
+| --- | --- | --- |
+| `code` | `null` | The code was delivered (any channel, or WhatsApp in template mode). The user enters it; you call `verifyOtp`. |
+| `code` | set | WhatsApp code-back. The user opens the link and sends us the prefilled message; we reply with the code. Then `verifyOtp` as on SMS. |
+| `inbound` | set | WhatsApp inbound approval. The prefilled message itself approves the OTP; there is no code. Poll `getOtpStatus` every 3 to 5 seconds until `status` leaves `pending`, or take the `otp.approved` webhook. |
 
 ```ts
 const sent = await otp.sendOtp({ sendRequest: { recipient } })
 
 if (sent.actionUrl) {
-  // Open it for the user. They send us the prefilled message from their own WhatsApp,
-  // we reply with the code, and the OTP stays 'pending' until they enter it.
+  // Open it for the user. They send us the prefilled message from their own WhatsApp.
   redirect(sent.actionUrl)
+}
+
+if (sent.completion === 'inbound') {
+  // No code is coming. Wait for that message to approve the OTP.
+  const { status } = await otp.getOtpStatus({ otpId: sent.otpId })
+} else {
+  // A code was (or will be) delivered; verifyOtp with whatever the user typed in.
 }
 ```
 
-Then call `verifyOtp` exactly as on SMS. `actionUrl` is `null` on every other channel. Don't poll
-for a WhatsApp OTP to approve itself: nothing leaves `pending` without a `verifyOtp` call. If the
-user has no WhatsApp, resend on a channel they do have.
+Calling `verifyOtp` on an `inbound` OTP never matches while it is pending and spends an attempt;
+once approved it simply reports the approved OTP. Sandbox OTPs always complete with `code`; on
+WhatsApp they still return a sample `actionUrl`, verify with the sandbox code. If the user has no
+WhatsApp, resend on a channel they do have: leaving WhatsApp for a code channel sets `completion`
+back to `code`.
 
 ## Resending
 
@@ -104,8 +120,26 @@ const { status } = await otp.getOtpStatus({ otpId: sent.otpId })
 // 'pending' | 'approved' | 'failed' | 'expired'
 ```
 
-Useful for reconciliation and support tooling. It is not a substitute for `verifyOtp`, which is what
-actually approves an OTP.
+On `code` OTPs this is for reconciliation and support tooling, not a substitute for `verifyOtp`,
+which is what actually approves them. On `inbound` OTPs it is how you learn the approval without
+the webhook.
+
+## Exchanging a mobile verification token
+
+If your app uses one of the mobile SDKs, the device verifies against the client API and receives a
+`verification_token` instead of a result. Exchange it on your backend to learn which recipient was
+actually verified; what the app claims about its own verification is not trustworthy.
+
+```ts
+import { VerificationsApi } from '@otp.com/sdk-node'
+
+const verifications = new VerificationsApi(config)
+const verified = await verifications.exchangeVerification({
+  verificationExchangeRequest: { verificationToken: tokenFromTheApp },
+})
+
+verified.recipient // the number or address the device actually proved
+```
 
 ## Errors
 
@@ -159,6 +193,7 @@ secret manager.
 | [`verifyOtp`](./docs/OTPApi.md#verifyotp) | `POST /otp/verify` | [`VerifyResponse`](./docs/VerifyResponse.md) |
 | [`resendOtp`](./docs/OTPApi.md#resendotp) | `POST /otp/resend` | [`OtpResponse`](./docs/OtpResponse.md) |
 | [`getOtpStatus`](./docs/OTPApi.md#getotpstatus) | `GET /otp/{otp_id}` | [`OtpStatusResponse`](./docs/OtpStatusResponse.md) |
+| [`exchangeVerification`](./docs/VerificationsApi.md#exchangeverification) | `POST /verifications/exchange` | [`VerificationExchangeResponse`](./docs/VerificationExchangeResponse.md) |
 
 ## Regenerating
 

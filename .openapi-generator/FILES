@@ -1,6 +1,7 @@
 .gitignore
 .npmignore
 docs/Channel.md
+docs/Completion.md
 docs/ErrorBody.md
 docs/ErrorResponse.md
 docs/OTPApi.md
@@ -20,6 +21,7 @@ src/apis/VerificationsApi.ts
 src/apis/index.ts
 src/index.ts
 src/models/Channel.ts
+src/models/Completion.ts
 src/models/ErrorBody.ts
 src/models/ErrorResponse.ts
 src/models/OtpResponse.ts
