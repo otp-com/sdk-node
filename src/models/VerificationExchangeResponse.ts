@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * otp OTP API
- * Public API for sending and verifying one-time passwords. Authenticate every request with your API key as a Bearer token. The delivery channel is chosen by your account routing; you only pass the recipient. The code itself is never returned by the API.  Errors are always `{\"error\": {\"type\", \"message\", \"details\"?}}`.  Every send, resend and status response carries `completion`. `code` means the user enters a code and you call verify. Every non-WhatsApp channel and WhatsApp under the template mode deliver it directly; WhatsApp under code-back instead returns an `action_url` (a wa.me link) the user opens to send us a prefilled message, and we reply with the code. `inbound` means that prefilled message itself approves the OTP: there is no code, and you learn the outcome by polling `GET /otp/:id` or from the `otp.approved` webhook. Which WhatsApp mode applies is configured per account.  If your app uses one of the mobile SDKs, the device verifies against the client API and receives a `verification_token` instead of a result. Exchange that token here, with your server key (`POST /verifications/exchange`), to learn which recipient was verified. What an app tells your backend about its own verification is unverifiable, so the token is the whole security model.
+ * Public API for sending and verifying one-time passwords. Authenticate every request with your API key as a Bearer token. The delivery channel is chosen by your account routing unless the send request pins one with `channel`. The code itself is never returned by the API.  Errors are always `{\"error\": {\"type\", \"message\", \"details\"?}}`.  Every send, resend and status response carries `completion`. `code` means the user enters a code and you call verify. Every non-WhatsApp channel and WhatsApp under the template mode deliver it directly; WhatsApp under code-back instead returns an `action_url` (a wa.me link) the user opens to send us a prefilled message, and we reply with the code. `inbound` means that prefilled message itself approves the OTP: there is no code, and you learn the outcome by polling `GET /otp/:id` or from the `otp.approved` webhook. Which WhatsApp mode applies is configured per account.  If your app uses one of the mobile SDKs, the device verifies against the client API and receives a `verification_token` instead of a result. Exchange that token here, with your server key (`POST /verifications/exchange`), to learn which recipient was verified. What an app tells your backend about its own verification is unverifiable, so the token is the whole security model.
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -12,7 +12,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { Channel } from './Channel';
 import {
     ChannelFromJSON,
@@ -84,12 +84,12 @@ export function VerificationExchangeResponseFromJSONTyped(json: any, ignoreDiscr
         'recipient': json['recipient'],
         'recipientType': RecipientTypeFromJSON(json['recipient_type']),
         'channel': ChannelFromJSON(json['channel']),
-        'verifiedAt': (new Date(json['verified_at'])),
+        'verifiedAt': (json['verified_at'] == null ? json['verified_at'] : parseDateTime(json['verified_at'])),
     };
 }
 
-export function VerificationExchangeResponseToJSON(json: any): VerificationExchangeResponse {
-    return VerificationExchangeResponseToJSONTyped(json, false);
+export function VerificationExchangeResponseToJSON(value?: VerificationExchangeResponse | null): any {
+    return VerificationExchangeResponseToJSONTyped(value, false);
 }
 
 export function VerificationExchangeResponseToJSONTyped(value?: VerificationExchangeResponse | null, ignoreDiscriminator: boolean = false): any {
@@ -103,7 +103,7 @@ export function VerificationExchangeResponseToJSONTyped(value?: VerificationExch
         'recipient': value['recipient'],
         'recipient_type': RecipientTypeToJSON(value['recipientType']),
         'channel': ChannelToJSON(value['channel']),
-        'verified_at': value['verifiedAt'].toISOString(),
+        'verified_at': value['verifiedAt'] == null ? value['verifiedAt'] : serializeDateTime(value['verifiedAt']),
     };
 }
 

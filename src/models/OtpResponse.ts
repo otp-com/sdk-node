@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * otp OTP API
- * Public API for sending and verifying one-time passwords. Authenticate every request with your API key as a Bearer token. The delivery channel is chosen by your account routing; you only pass the recipient. The code itself is never returned by the API.  Errors are always `{\"error\": {\"type\", \"message\", \"details\"?}}`.  Every send, resend and status response carries `completion`. `code` means the user enters a code and you call verify. Every non-WhatsApp channel and WhatsApp under the template mode deliver it directly; WhatsApp under code-back instead returns an `action_url` (a wa.me link) the user opens to send us a prefilled message, and we reply with the code. `inbound` means that prefilled message itself approves the OTP: there is no code, and you learn the outcome by polling `GET /otp/:id` or from the `otp.approved` webhook. Which WhatsApp mode applies is configured per account.  If your app uses one of the mobile SDKs, the device verifies against the client API and receives a `verification_token` instead of a result. Exchange that token here, with your server key (`POST /verifications/exchange`), to learn which recipient was verified. What an app tells your backend about its own verification is unverifiable, so the token is the whole security model.
+ * Public API for sending and verifying one-time passwords. Authenticate every request with your API key as a Bearer token. The delivery channel is chosen by your account routing unless the send request pins one with `channel`. The code itself is never returned by the API.  Errors are always `{\"error\": {\"type\", \"message\", \"details\"?}}`.  Every send, resend and status response carries `completion`. `code` means the user enters a code and you call verify. Every non-WhatsApp channel and WhatsApp under the template mode deliver it directly; WhatsApp under code-back instead returns an `action_url` (a wa.me link) the user opens to send us a prefilled message, and we reply with the code. `inbound` means that prefilled message itself approves the OTP: there is no code, and you learn the outcome by polling `GET /otp/:id` or from the `otp.approved` webhook. Which WhatsApp mode applies is configured per account.  If your app uses one of the mobile SDKs, the device verifies against the client API and receives a `verification_token` instead of a result. Exchange that token here, with your server key (`POST /verifications/exchange`), to learn which recipient was verified. What an app tells your backend about its own verification is unverifiable, so the token is the whole security model.
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -12,7 +12,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { Status } from './Status';
 import {
     StatusFromJSON,
@@ -46,7 +46,7 @@ export interface OtpResponse {
      */
     otpId: string;
     /**
-     * 
+     * An OTP that was not verified before expires_at reads expired.
      */
     status: Status;
     /**
@@ -57,6 +57,14 @@ export interface OtpResponse {
      * Recipient with the middle digits masked.
      */
     maskedRecipient: string;
+    /**
+     * When this OTP expires.
+     */
+    expiresAt: Date;
+    /**
+     * When a resend will be accepted. A hint, not a promise: a channel disabled since the send can refuse where this said available. Null when the OTP can no longer be resent at all (resolved, expired, or out of attempts).
+     */
+    resendAvailableAt: Date | null;
     /**
      * WhatsApp link the user opens: they send us the prefilled message and we reply with the code over WhatsApp (completion "code") or approve the OTP on that message (completion "inbound"). Present only when dispatched on the whatsapp channel; null otherwise. Null under the template mode, where the code is pushed directly and the flow is the same as SMS.
      */
@@ -77,6 +85,8 @@ export function instanceOfOtpResponse(value: object): value is OtpResponse {
     if (!('status' in value) || value['status'] === undefined) return false;
     if (!('channel' in value) || value['channel'] === undefined) return false;
     if ((!('maskedRecipient' in (value as Record<string, any>)) && !('masked_recipient' in (value as Record<string, any>))) || ((value as Record<string, any>)['maskedRecipient'] === undefined && (value as Record<string, any>)['masked_recipient'] === undefined)) return false;
+    if ((!('expiresAt' in (value as Record<string, any>)) && !('expires_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['expiresAt'] === undefined && (value as Record<string, any>)['expires_at'] === undefined)) return false;
+    if ((!('resendAvailableAt' in (value as Record<string, any>)) && !('resend_available_at' in (value as Record<string, any>))) || ((value as Record<string, any>)['resendAvailableAt'] === undefined && (value as Record<string, any>)['resend_available_at'] === undefined)) return false;
     if (!('completion' in value) || value['completion'] === undefined) return false;
     return true;
 }
@@ -95,13 +105,15 @@ export function OtpResponseFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'status': StatusFromJSON(json['status']),
         'channel': ChannelFromJSON(json['channel']),
         'maskedRecipient': json['masked_recipient'],
+        'expiresAt': (json['expires_at'] == null ? json['expires_at'] : parseDateTime(json['expires_at'])),
+        'resendAvailableAt': (json['resend_available_at'] == null ? null : parseDateTime(json['resend_available_at'])),
         'actionUrl': json['action_url'] === undefined ? undefined : json['action_url'] === null ? null : json['action_url'],
         'completion': CompletionFromJSON(json['completion']),
     };
 }
 
-export function OtpResponseToJSON(json: any): OtpResponse {
-    return OtpResponseToJSONTyped(json, false);
+export function OtpResponseToJSON(value?: OtpResponse | null): any {
+    return OtpResponseToJSONTyped(value, false);
 }
 
 export function OtpResponseToJSONTyped(value?: OtpResponse | null, ignoreDiscriminator: boolean = false): any {
@@ -115,6 +127,8 @@ export function OtpResponseToJSONTyped(value?: OtpResponse | null, ignoreDiscrim
         'status': StatusToJSON(value['status']),
         'channel': ChannelToJSON(value['channel']),
         'masked_recipient': value['maskedRecipient'],
+        'expires_at': value['expiresAt'] == null ? value['expiresAt'] : serializeDateTime(value['expiresAt']),
+        'resend_available_at': value['resendAvailableAt'] == null ? value['resendAvailableAt'] : serializeDateTime(value['resendAvailableAt']),
         'action_url': value['actionUrl'],
         'completion': CompletionToJSON(value['completion']),
     };

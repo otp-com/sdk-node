@@ -9,6 +9,7 @@ Name | Type
 `recipient` | string
 `locale` | string
 `clientIp` | string
+`channel` | [Channel](Channel.md)
 
 ## Example
 
@@ -20,6 +21,7 @@ const example = {
   "recipient": +14155552671,
   "locale": en,
   "clientIp": 81.2.69.142,
+  "channel": null,
 } satisfies SendRequest
 
 console.log(example)

@@ -14,7 +14,7 @@ All URIs are relative to *https://api.otp.com*
 
 Exchange a verification token for the recipient it proves.
 
-Call this from YOUR backend, with a server key from your API Keys page, using the verification_token your app received from POST /client/otp/verify. It returns the recipient that was actually verified. This is the only trustworthy answer to \&quot;did this user prove they control this number\&quot;: the &#x60;matched&#x60; field the device saw is a UI hint, read off a device you do not control, and an app can claim anything. Exchanging is idempotent for the same API key within the token lifetime, so a retry after a network failure returns the same result instead of losing the verification. Any other key, a second use, or an expired token gets a 404.
+Call this from YOUR backend, with a server key of the same app that issued the token, from the API Keys page with that app selected, using the verification_token your app received from POST /client/otp/verify. It returns the recipient that was actually verified. This is the only trustworthy answer to \&quot;did this user prove they control this number\&quot;: the &#x60;matched&#x60; field the device saw is a UI hint, read off a device you do not control, and an app can claim anything. Exchanging is idempotent for the same API key within the token lifetime, so a retry after a network failure returns the same result instead of losing the verification. Any other key (a key of another app of yours included), a second use, or an expired token gets a 404.
 
 ### Example
 

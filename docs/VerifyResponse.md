@@ -9,6 +9,7 @@ Name | Type
 `otpId` | string
 `status` | [Status](Status.md)
 `matched` | boolean
+`attemptsRemaining` | number
 
 ## Example
 
@@ -20,6 +21,7 @@ const example = {
   "otpId": null,
   "status": null,
   "matched": null,
+  "attemptsRemaining": 2,
 } satisfies VerifyResponse
 
 console.log(example)

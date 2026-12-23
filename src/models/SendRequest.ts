@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * otp OTP API
- * Public API for sending and verifying one-time passwords. Authenticate every request with your API key as a Bearer token. The delivery channel is chosen by your account routing; you only pass the recipient. The code itself is never returned by the API.  Errors are always `{\"error\": {\"type\", \"message\", \"details\"?}}`.  Every send, resend and status response carries `completion`. `code` means the user enters a code and you call verify. Every non-WhatsApp channel and WhatsApp under the template mode deliver it directly; WhatsApp under code-back instead returns an `action_url` (a wa.me link) the user opens to send us a prefilled message, and we reply with the code. `inbound` means that prefilled message itself approves the OTP: there is no code, and you learn the outcome by polling `GET /otp/:id` or from the `otp.approved` webhook. Which WhatsApp mode applies is configured per account.  If your app uses one of the mobile SDKs, the device verifies against the client API and receives a `verification_token` instead of a result. Exchange that token here, with your server key (`POST /verifications/exchange`), to learn which recipient was verified. What an app tells your backend about its own verification is unverifiable, so the token is the whole security model.
+ * Public API for sending and verifying one-time passwords. Authenticate every request with your API key as a Bearer token. The delivery channel is chosen by your account routing unless the send request pins one with `channel`. The code itself is never returned by the API.  Errors are always `{\"error\": {\"type\", \"message\", \"details\"?}}`.  Every send, resend and status response carries `completion`. `code` means the user enters a code and you call verify. Every non-WhatsApp channel and WhatsApp under the template mode deliver it directly; WhatsApp under code-back instead returns an `action_url` (a wa.me link) the user opens to send us a prefilled message, and we reply with the code. `inbound` means that prefilled message itself approves the OTP: there is no code, and you learn the outcome by polling `GET /otp/:id` or from the `otp.approved` webhook. Which WhatsApp mode applies is configured per account.  If your app uses one of the mobile SDKs, the device verifies against the client API and receives a `verification_token` instead of a result. Exchange that token here, with your server key (`POST /verifications/exchange`), to learn which recipient was verified. What an app tells your backend about its own verification is unverifiable, so the token is the whole security model.
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -13,6 +13,14 @@
  */
 
 import { mapValues } from '../runtime';
+import type { Channel } from './Channel';
+import {
+    ChannelFromJSON,
+    ChannelFromJSONTyped,
+    ChannelToJSON,
+    ChannelToJSONTyped,
+} from './Channel';
+
 /**
  * 
  * @export
@@ -31,7 +39,13 @@ export interface SendRequest {
      * IP address of the end user who triggered this OTP (IPv4 or IPv6). Strongly recommended: requests without it share a much tighter per-app rate limit, and it feeds abuse protection for your own traffic. Private/reserved addresses count as absent.
      */
     clientIp?: string | null;
+    /**
+     * Pins the send to one channel. Omit it or send null to let your routing choose (recommended). A pinned OTP is never moved to another channel by the automatic escalation, including an unclicked WhatsApp link. A channel that is not enabled for your app and the recipient's country answers 409, and no other channel is tried. A resend without channel advances along your routing order even when the send was pinned, so send channel again on each resend to stay on it.
+     */
+    channel?: Channel | null;
 }
+
+
 
 /**
  * Check if a given object implements the SendRequest interface.
@@ -54,11 +68,12 @@ export function SendRequestFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'recipient': json['recipient'],
         'locale': json['locale'] === undefined ? undefined : json['locale'] === null ? null : json['locale'],
         'clientIp': json['client_ip'] === undefined ? undefined : json['client_ip'] === null ? null : json['client_ip'],
+        'channel': json['channel'] === undefined ? undefined : json['channel'] === null ? null : ChannelFromJSON(json['channel']),
     };
 }
 
-export function SendRequestToJSON(json: any): SendRequest {
-    return SendRequestToJSONTyped(json, false);
+export function SendRequestToJSON(value?: SendRequest | null): any {
+    return SendRequestToJSONTyped(value, false);
 }
 
 export function SendRequestToJSONTyped(value?: SendRequest | null, ignoreDiscriminator: boolean = false): any {
@@ -71,6 +86,7 @@ export function SendRequestToJSONTyped(value?: SendRequest | null, ignoreDiscrim
         'recipient': value['recipient'],
         'locale': value['locale'],
         'client_ip': value['clientIp'],
+        'channel': ChannelToJSON(value['channel']),
     };
 }
 

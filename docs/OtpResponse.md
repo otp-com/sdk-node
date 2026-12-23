@@ -10,6 +10,8 @@ Name | Type
 `status` | [Status](Status.md)
 `channel` | [Channel](Channel.md)
 `maskedRecipient` | string
+`expiresAt` | Date
+`resendAvailableAt` | Date
 `actionUrl` | string
 `completion` | [Completion](Completion.md)
 
@@ -24,6 +26,8 @@ const example = {
   "status": null,
   "channel": null,
   "maskedRecipient": +14****71,
+  "expiresAt": null,
+  "resendAvailableAt": null,
   "actionUrl": https://wa.me/13845555555?text=Verify%20me%3A%20aB3xZ-9kQ2m-7pLw4-2mN8k,
   "completion": null,
 } satisfies OtpResponse

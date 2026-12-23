@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * otp OTP API
- * Public API for sending and verifying one-time passwords. Authenticate every request with your API key as a Bearer token. The delivery channel is chosen by your account routing; you only pass the recipient. The code itself is never returned by the API.  Errors are always `{\"error\": {\"type\", \"message\", \"details\"?}}`.  Every send, resend and status response carries `completion`. `code` means the user enters a code and you call verify. Every non-WhatsApp channel and WhatsApp under the template mode deliver it directly; WhatsApp under code-back instead returns an `action_url` (a wa.me link) the user opens to send us a prefilled message, and we reply with the code. `inbound` means that prefilled message itself approves the OTP: there is no code, and you learn the outcome by polling `GET /otp/:id` or from the `otp.approved` webhook. Which WhatsApp mode applies is configured per account.  If your app uses one of the mobile SDKs, the device verifies against the client API and receives a `verification_token` instead of a result. Exchange that token here, with your server key (`POST /verifications/exchange`), to learn which recipient was verified. What an app tells your backend about its own verification is unverifiable, so the token is the whole security model.
+ * Public API for sending and verifying one-time passwords. Authenticate every request with your API key as a Bearer token. The delivery channel is chosen by your account routing unless the send request pins one with `channel`. The code itself is never returned by the API.  Errors are always `{\"error\": {\"type\", \"message\", \"details\"?}}`.  Every send, resend and status response carries `completion`. `code` means the user enters a code and you call verify. Every non-WhatsApp channel and WhatsApp under the template mode deliver it directly; WhatsApp under code-back instead returns an `action_url` (a wa.me link) the user opens to send us a prefilled message, and we reply with the code. `inbound` means that prefilled message itself approves the OTP: there is no code, and you learn the outcome by polling `GET /otp/:id` or from the `otp.approved` webhook. Which WhatsApp mode applies is configured per account.  If your app uses one of the mobile SDKs, the device verifies against the client API and receives a `verification_token` instead of a result. Exchange that token here, with your server key (`POST /verifications/exchange`), to learn which recipient was verified. What an app tells your backend about its own verification is unverifiable, so the token is the whole security model.
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -32,13 +32,17 @@ export interface VerifyResponse {
      */
     otpId: string;
     /**
-     * 
+     * An OTP that was not verified before expires_at reads expired.
      */
     status: Status;
     /**
      * Whether the submitted code matched.
      */
     matched: boolean;
+    /**
+     * Verify attempts left on this OTP, so you can warn before the last one. Null once the OTP is resolved.
+     */
+    attemptsRemaining: number | null;
 }
 
 
@@ -50,6 +54,7 @@ export function instanceOfVerifyResponse(value: object): value is VerifyResponse
     if ((!('otpId' in (value as Record<string, any>)) && !('otp_id' in (value as Record<string, any>))) || ((value as Record<string, any>)['otpId'] === undefined && (value as Record<string, any>)['otp_id'] === undefined)) return false;
     if (!('status' in value) || value['status'] === undefined) return false;
     if (!('matched' in value) || value['matched'] === undefined) return false;
+    if ((!('attemptsRemaining' in (value as Record<string, any>)) && !('attempts_remaining' in (value as Record<string, any>))) || ((value as Record<string, any>)['attemptsRemaining'] === undefined && (value as Record<string, any>)['attempts_remaining'] === undefined)) return false;
     return true;
 }
 
@@ -66,11 +71,12 @@ export function VerifyResponseFromJSONTyped(json: any, ignoreDiscriminator: bool
         'otpId': json['otp_id'],
         'status': StatusFromJSON(json['status']),
         'matched': json['matched'],
+        'attemptsRemaining': json['attempts_remaining'],
     };
 }
 
-export function VerifyResponseToJSON(json: any): VerifyResponse {
-    return VerifyResponseToJSONTyped(json, false);
+export function VerifyResponseToJSON(value?: VerifyResponse | null): any {
+    return VerifyResponseToJSONTyped(value, false);
 }
 
 export function VerifyResponseToJSONTyped(value?: VerifyResponse | null, ignoreDiscriminator: boolean = false): any {
@@ -83,6 +89,7 @@ export function VerifyResponseToJSONTyped(value?: VerifyResponse | null, ignoreD
         'otp_id': value['otpId'],
         'status': StatusToJSON(value['status']),
         'matched': value['matched'],
+        'attempts_remaining': value['attemptsRemaining'],
     };
 }
 

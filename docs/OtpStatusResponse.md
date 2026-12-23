@@ -9,6 +9,7 @@ Name | Type
 `otpId` | string
 `status` | [Status](Status.md)
 `maskedRecipient` | string
+`expiresAt` | Date
 `completion` | [Completion](Completion.md)
 
 ## Example
@@ -21,6 +22,7 @@ const example = {
   "otpId": null,
   "status": null,
   "maskedRecipient": +14****71,
+  "expiresAt": null,
   "completion": null,
 } satisfies OtpStatusResponse
 
